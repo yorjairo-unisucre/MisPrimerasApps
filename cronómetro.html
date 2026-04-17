@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cronómetro Moderno</title>
+<style>
+  /* Variables de CSS para el tema claro (por defecto) */
+  :root {
+    --bg-color: #f0f2f5;
+    --card-bg: #ffffff;
+    --text-color: #1a1a1a;
+    --text-muted: #666666;
+    --primary: #007aff;
+    --danger: #ff3b30;
+    --danger-hover: #c92a20;
+    --success: #34c759;
+    --success-hover: #248a3d;
+    --secondary: #e5e5ea;
+    --secondary-hover: #d1d1d6;
+    --secondary-text: #333333;
+    --border: #e0e0e0;
+    --shadow: rgba(0, 0, 0, 0.08);
+  }
+
+  /* Variables de CSS para el tema oscuro */
+  [data-theme="dark"] {
+    --bg-color: #121212;
+    --card-bg: #1e1e1e;
+    --text-color: #ffffff;
+    --text-muted: #aaaaaa;
+    --danger: #ff453a;
+    --danger-hover: #d32f2f;
+    --success: #30d158;
+    --success-hover: #22993b;
+    --secondary: #333333;
+    --secondary-hover: #444444;
+    --secondary-text: #ffffff;
+    --border: #333333;
+    --shadow: rgba(0, 0, 0, 0.4);
+  }
+
+  * {
+    box-sizing: border-box;
+    /* Transiciones suaves al cambiar el tema */
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    margin: 0;
+    padding: 20px;
+  }
+
+  .stopwatch-container {
+    background-color: var(--card-bg);
+    border-radius: 24px;
+    padding: 30px;
+    box-shadow: 0 10px 30px var(--shadow);
+    width: 100%;
+    max-width: 380px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+
+  .header button {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-color);
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  .header button:hover {
+    background-color: var(--secondary);
+  }
+
+  .display {
+    font-size: 4rem;
+    font-weight: 300;
+    /* Evita que los números "salten" al cambiar de ancho */
+    font-variant-numeric: tabular-nums; 
+    margin: 20px 0 40px;
+    color: var(--text-color);
+    letter-spacing: 1px;
+  }
+
+  .controls {
+    display: flex;
+    gap: 15px;
+    width: 100%;
+    justify-content: center;
+    margin-bottom: 25px;
+  }
+
+  .btn {
+    border: none;
+    padding: 16px 20px;
+    border-radius: 50px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    flex: 1;
+    color: white;
+    letter-spacing: 0.5px;
+  }
+
+  .btn-start { background-color: var(--success); }
+  .btn-start:hover { background-color: var(--success-hover); }
+
+  .btn-lap-reset { 
+    background-color: var(--secondary); 
+    color: var(--secondary-text);
+  }
+  .btn-lap-reset:hover { 
+    background-color: var(--secondary-hover); 
+  }
+
+  .laps-container {
+    width: 100%;
+    max-height: 220px;
+    overflow-y: auto;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+
+  /* Estilos para la barra de desplazamiento (Scrollbar) */
+  .laps-container::-webkit-scrollbar {
+    width: 6px;
+  }
+  .laps-container::-webkit-scrollbar-thumb {
+    background-color: var(--border);
+    border-radius: 4px;
+  }
+
+  .lap-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 5px;
+    border-bottom: 1px solid var(--border);
+    font-size: 1rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    animation: fadeIn 0.3s ease-in-out;
+  }
+
+  .lap-item:last-child {
+    border-bottom: none;
+  }
+
+  .lap-number { color: var(--text-color); font-weight: 500; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+<div class="stopwatch-container">
+  <div class="header">
+    <button id="langToggle" onclick="toggleLanguage()">🌐 EN</button>
+    <button id="themeToggle" onclick="toggleTheme()">🌙 <span id="themeText">Oscuro</span></button>
+  </div>
+
+  <div class="display" id="display">00:00.00</div>
+
+  <div class="controls">
+    <button class="btn btn-lap-reset" id="btnLapReset" onclick="handleLapReset()">Vuelta</button>
+    <button class="btn btn-start" id="btnStartStop" onclick="handleStartStop()">Iniciar</button>
+  </div>
+
+  <div class="laps-container" id="lapsList">
+    </div>
+</div>
+
+<script>
+  // Variables de estado
+  let startTime = 0;
+  let elapsedTime = 0;
+  let timerInterval;
+  let isRunning = false;
+  let lapCount = 0;
+  let currentLang = 'es';
+  let isDarkTheme = false;
+
+  // Referencias al DOM
+  const displayElement = document.getElementById('display');
+  const btnStartStop = document.getElementById('btnStartStop');
+  const btnLapReset = document.getElementById('btnLapReset');
+  const lapsList = document.getElementById('lapsList');
+  const themeText = document.getElementById('themeText');
+  const langToggle = document.getElementById('langToggle');
+
+  // Diccionario de traducciones
+  const i18n = {
+    es: {
+      start: "Iniciar",
+      stop: "Detener",
+      lap: "Vuelta",
+      reset: "Reiniciar",
+      dark: "Oscuro",
+      light: "Claro",
+      lapText: "Vuelta"
+    },
+    en: {
+      start: "Start",
+      stop: "Stop",
+      lap: "Lap",
+      reset: "Reset",
+      dark: "Dark",
+      light: "Light",
+      lapText: "Lap"
+    }
+  };
+
+  // Función para formatear el tiempo
+  function formatTime(time) {
+    const date = new Date(time);
+    const minutes = String(date.getUTCMinutes()).padStart(2, '0');
+    const seconds = String(date.getUTCSeconds()).padStart(2, '0');
+    const milliseconds = String(Math.floor(date.getUTCMilliseconds() / 10)).padStart(2, '0');
+    
+    const hours = Math.floor(time / 3600000);
+    if (hours > 0) {
+      return `${String(hours).padStart(2, '0')}:${minutes}:${seconds}.${milliseconds}`;
+    }
+    return `${minutes}:${seconds}.${milliseconds}`;
+  }
+
+  function updateDisplay(time) {
+    displayElement.textContent = formatTime(time);
+  }
+
+  function handleStartStop() {
+    if (isRunning) {
+      // Pausar el cronómetro
+      clearInterval(timerInterval);
+      isRunning = false;
+      
+      btnStartStop.textContent = i18n[currentLang].start;
+      btnStartStop.style.backgroundColor = "var(--success)";
+      
+      btnLapReset.textContent = i18n[currentLang].reset;
+    } else {
+      // Iniciar el cronómetro
+      startTime = Date.now() - elapsedTime;
+      timerInterval = setInterval(() => {
+        elapsedTime = Date.now() - startTime;
+        updateDisplay(elapsedTime);
+      }, 10);
+      isRunning = true;
+      
+      btnStartStop.textContent = i18n[currentLang].stop;
+      btnStartStop.style.backgroundColor = "var(--danger)";
+      
+      btnLapReset.textContent = i18n[currentLang].lap;
+    }
+  }
+
+  function handleLapReset() {
+    if (isRunning) {
+      // Registrar una vuelta
+      lapCount++;
+      const lapItem = document.createElement('div');
+      lapItem.className = 'lap-item';
+      
+      lapItem.innerHTML = `
+        <span class="lap-number">${i18n[currentLang].lapText} ${lapCount}</span>
+        <span>${formatTime(elapsedTime)}</span>
+      `;
+      // Añadir la vuelta más reciente en la parte superior
+      lapsList.insertBefore(lapItem, lapsList.firstChild);
+    } else {
+      // Reiniciar el cronómetro a cero
+      if (elapsedTime === 0) return;
+      
+      elapsedTime = 0;
+      lapCount = 0;
+      updateDisplay(0);
+      lapsList.innerHTML = ''; // Limpiar el historial de vueltas
+      btnLapReset.textContent = i18n[currentLang].lap;
+    }
+  }
+
+  // Cambio de tema Claro / Oscuro
+  function toggleTheme() {
+    isDarkTheme = !isDarkTheme;
+    if (isDarkTheme) {
+      document.body.setAttribute('data-theme', 'dark');
+      themeText.textContent = i18n[currentLang].light;
+    } else {
+      document.body.removeAttribute('data-theme');
+      themeText.textContent = i18n[currentLang].dark;
+    }
+  }
+
+  // Cambio de idioma Español / Inglés
+  function toggleLanguage() {
+    currentLang = currentLang === 'es' ? 'en' : 'es';
+    langToggle.textContent = currentLang === 'es' ? '🌐 EN' : '🌐 ES';
+    
+    // Actualizar botones principales
+    if (isRunning) {
+      btnStartStop.textContent = i18n[currentLang].stop;
+      btnLapReset.textContent = i18n[currentLang].lap;
+    } else {
+      btnStartStop.textContent = i18n[currentLang].start;
+      btnLapReset.textContent = elapsedTime > 0 ? i18n[currentLang].reset : i18n[currentLang].lap;
+    }
+    
+    // Actualizar texto del botón de tema
+    themeText.textContent = isDarkTheme ? i18n[currentLang].light : i18n[currentLang].dark;
+
+    // Actualizar el historial de vueltas
+    const lapElements = document.querySelectorAll('.lap-number');
+    lapElements.forEach((el, index) => {
+      const num = lapCount - index;
+      el.textContent = `${i18n[currentLang].lapText} ${num}`;
+    });
+  }
+</script>
+
+</body>
+</html>
